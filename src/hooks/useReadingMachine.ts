@@ -15,6 +15,8 @@ interface Options {
   timing: Timing;
   deal: () => DrawnCard[];
   onChange?: (next: ReadingState, previous: ReadingState) => void;
+  /** Start from this state instead of an empty table (a reading already drawn today). */
+  initialState?: ReadingState;
 }
 
 /**
@@ -22,8 +24,8 @@ interface Options {
  * taps in the same frame can never shuffle twice or pick a fourth card, and each
  * timed phase owns exactly one timer, cleared when the phase ends or on unmount.
  */
-export function useReadingMachine({ timing, deal, onChange }: Options) {
-  const [state, setState] = useState<ReadingState>(initialReadingState);
+export function useReadingMachine({ timing, deal, onChange, initialState }: Options) {
+  const [state, setState] = useState<ReadingState>(() => initialState ?? initialReadingState);
   const stateRef = useRef(state);
   const onChangeRef = useRef(onChange);
   const timingRef = useRef(timing);
@@ -59,6 +61,11 @@ export function useReadingMachine({ timing, deal, onChange }: Options) {
   const pick = useCallback((index: number) => send({ type: 'PICK', index }), [send]);
   const reset = useCallback(() => send({ type: 'RESET' }), [send]);
   const setSpread = useCallback((spread: SpreadId) => send({ type: 'SET_SPREAD', spread }), [send]);
+  const restore = useCallback(
+    (spread: SpreadId, cards: readonly DrawnCard[]) =>
+      send({ type: 'RESTORE', spread, layout: cards, picks: cards.map((_, i) => i) }),
+    [send],
+  );
 
-  return { state, shuffle, pick, reset, setSpread };
+  return { state, shuffle, pick, reset, setSpread, restore };
 }

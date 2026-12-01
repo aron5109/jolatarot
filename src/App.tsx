@@ -7,9 +7,11 @@ import { SpreadPicker } from './components/SpreadPicker';
 import { Table } from './components/Table';
 import { CheckIcon, CopyIcon, ShuffleIcon } from './components/icons';
 import { SPREADS } from './data/cards';
+import { useDayKey } from './hooks/useDayKey';
 import { useReadingMachine } from './hooks/useReadingMachine';
 import { useReducedMotion } from './hooks/useReducedMotion';
 import { copyText } from './lib/clipboard';
+import { dayKey, loadSavedReading, saveReading, stateFromSaved } from './lib/dailyReading';
 import { cardTitle, dealLayout, formatReadingForCopy, readingLines } from './lib/deck';
 import {
   FULL_MOTION_TIMING,
@@ -64,10 +66,22 @@ export default function App() {
 
   const deal = useCallback(() => dealLayout(), []);
 
+  // One reading a day: a reading drawn earlier today is put back on the table, and
+  // "Ný lögn" stays away until the visitor's next midnight.
+  const today = useDayKey();
+  const [restored] = useState(() => loadSavedReading());
+  const [drawnDay, setDrawnDay] = useState<string | null>(restored?.day ?? null);
+  const locked = drawnDay === today;
+
   const onChange = useCallback((next: ReadingState) => {
     switch (next.phase) {
       case 'choosing':
         if (next.picks.length === 0) setAnnouncement(`${SPREADS[next.spread].instruction} af níu.`);
+        break;
+      case 'revealing':
+        // The last card is down: this is the day's reading, even if the page is closed mid-flip.
+        saveReading(next);
+        setDrawnDay(dayKey());
         break;
       case 'revealed': {
         const lines = readingLines(next.spread, next.layout, next.picks);
@@ -87,15 +101,34 @@ export default function App() {
     }
   }, []);
 
-  const { state, shuffle, pick, reset, setSpread } = useReadingMachine({ timing, deal, onChange });
+  const { state, shuffle, pick, reset, setSpread, restore } = useReadingMachine({
+    timing,
+    deal,
+    onChange,
+    initialState: restored ? stateFromSaved(restored) : undefined,
+  });
   const lines = useMemo(() => readingLines(state.spread, state.layout, state.picks), [state]);
 
+  // Shuffling checks the saved reading first, so a second tab that was left open on an
+  // empty table can't draw again once today's reading exists.
+  const handleShuffle = useCallback(() => {
+    const saved = loadSavedReading();
+    if (saved) {
+      setDrawnDay(saved.day);
+      restore(saved.spread, saved.cards);
+      return;
+    }
+    shuffle();
+  }, [restore, shuffle]);
+
   // Keep keyboard focus somewhere sensible as controls appear and disappear.
+  // A reading that was already there when the page opened doesn't pull focus.
+  const openedWithReading = restored !== null && state.round === 0;
   useEffect(() => {
     if (state.phase === 'choosing' && state.picks.length === 0 && focusIsLost()) firstChoiceRef.current?.focus();
-    if (state.phase === 'revealed' && focusIsLost()) headingRef.current?.focus();
+    if (state.phase === 'revealed' && !openedWithReading && focusIsLost()) headingRef.current?.focus();
     if (state.phase === 'idle' && state.round > 0 && focusIsLost()) deckRef.current?.focus();
-  }, [state.phase, state.picks.length, state.round]);
+  }, [state.phase, state.picks.length, state.round, openedWithReading]);
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
@@ -155,7 +188,7 @@ export default function App() {
         <Table
           state={state}
           timing={timing}
-          onShuffle={shuffle}
+          onShuffle={handleShuffle}
           onPick={pick}
           deckRef={deckRef}
           firstChoiceRef={firstChoiceRef}
@@ -163,16 +196,18 @@ export default function App() {
 
         <div className="actions">
           {(phase === 'idle' || phase === 'shuffling') && (
-            <button type="button" className="btn btn--primary" onClick={shuffle} disabled={phase !== 'idle'}>
+            <button type="button" className="btn btn--primary" onClick={handleShuffle} disabled={phase !== 'idle'}>
               <ShuffleIcon className="btn__icon" />
               Stokka spilin
             </button>
           )}
           {showReading && (
             <>
-              <button type="button" className="btn btn--primary" onClick={reset} disabled={phase !== 'revealed'}>
-                Ný lögn
-              </button>
+              {!locked && (
+                <button type="button" className="btn btn--primary" onClick={reset} disabled={phase !== 'revealed'}>
+                  Ný lögn
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn--ghost"
@@ -184,6 +219,9 @@ export default function App() {
                 {copyStatus === 'copied' ? 'Afritað!' : 'Afrita lestur'}
               </button>
             </>
+          )}
+          {showReading && locked && (
+            <p className="actions__note">Þú hefur þegar dregið í dag. Komdu aftur á morgun.</p>
           )}
         </div>
         <p className="copy-status" role="status" aria-live="polite">
