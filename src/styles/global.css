@@ -234,12 +234,6 @@ button {
   align-items: center;
 }
 
-.ornament {
-  width: 2.75rem;
-  height: 2.75rem;
-  margin-bottom: 0.5rem;
-}
-
 .title {
   font-family: var(--font-display);
   font-weight: 600;
