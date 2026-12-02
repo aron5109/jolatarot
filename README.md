@@ -41,7 +41,7 @@ npm test            # Vitest, single run
 npm run check       # all of the above
 ```
 
-The suite covers the deck (22 cards numbered 0–XXI, unique and tidy readings), dealing (distinct cards, reversed cards, every card reachable), the state machine (every transition, duplicate and extra picks ignored), the hook (one deal per double tap, timers cleaned up) and the app end to end (one- and three-card readings, new reading, copy success and failure, keyboard focus, reduced motion).
+The suite covers the deck (22 cards numbered 0–XXI, unique and tidy readings), dealing (distinct cards, reversed cards, every card reachable), the state machine (every transition, duplicate and extra picks ignored), the hook (one deal per double tap, timers cleaned up) and the app end to end (one- and three-card readings, one reading a day, a new reading the next day, copy success and failure, keyboard focus, reduced motion).
 
 ## How a reading works
 
@@ -54,9 +54,18 @@ idle → shuffling → choosing → revealing → revealed → resetting → idl
 1. **Stokka spilin**: the deck riffles (about 1.25 s). The nine cards on the table are dealt once, here, from a Fisher–Yates shuffle using `crypto.getRandomValues`. Each card has a 30% chance of coming up reversed ("öfugt").
 2. **Choosing**: the nine face-down cards are laid out (two rows on phones, an arc on larger screens). Each tap picks one card; picks are final and numbered.
 3. **Revealing**: once the spread is complete, the chosen cards move into their positions and turn over one by one (about 2.2 s for three cards).
-4. **Revealed**: the written reading appears with "Ný lögn" and "Afrita lestur".
+4. **Revealed**: the written reading appears with "Afrita lestur". "Ný lögn" comes back on the next day (see below).
 
 `useReadingMachine` mirrors the state in a ref, so taps in the same frame can't shuffle twice or pick an extra card, and each timed phase owns one timer that is cleared when the phase changes or the component unmounts.
+
+## One reading a day
+
+A visitor can draw once a day (either spread). When the last card is down, the reading is saved in the visitor's own browser (`localStorage`, key `jolatarot:daily-reading`: the day plus the card ids and whether each is reversed; no cookies, nothing leaves the device). Coming back the same day shows the same cards, and "Ný lögn" is replaced by a note. The day follows the visitor's own clock, so a new reading opens up at their midnight, also if the page is left open overnight. The code is in `src/lib/dailyReading.ts` and `src/hooks/useDayKey.ts`.
+
+- The first reading of the day wins: a second tab can't draw another one (shuffling checks the saved reading first).
+- Saved data is validated on load; anything damaged counts as "nothing saved".
+- If the browser blocks storage the app still works, with the limit lasting as long as the page stays open.
+- To reset it while testing, clear that key in the browser's storage.
 
 ## Editing the cards
 

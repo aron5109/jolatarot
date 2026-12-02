@@ -22,7 +22,9 @@ export type ReadingEvent =
   | { type: 'PICK'; index: number }
   | { type: 'REVEALED' }
   | { type: 'RESET' }
-  | { type: 'RESET_DONE' };
+  | { type: 'RESET_DONE' }
+  /** Puts an already finished reading (today's, from an earlier visit) straight on the table. */
+  | { type: 'RESTORE'; spread: SpreadId; layout: readonly DrawnCard[]; picks: readonly number[] };
 
 export const initialReadingState: ReadingState = {
   phase: 'idle',
@@ -46,6 +48,9 @@ export function readingReducer(state: ReadingState, event: ReadingEvent): Readin
       if (event.type === 'SET_SPREAD') return event.spread === state.spread ? state : { ...state, spread: event.spread };
       if (event.type === 'SHUFFLE' && event.layout.length >= cardsNeeded(state.spread)) {
         return { ...state, phase: 'shuffling', layout: event.layout, picks: [] };
+      }
+      if (event.type === 'RESTORE' && event.picks.length === cardsNeeded(event.spread)) {
+        return { ...state, phase: 'revealed', spread: event.spread, layout: event.layout, picks: event.picks };
       }
       return state;
     case 'shuffling':

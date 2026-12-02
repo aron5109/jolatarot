@@ -799,6 +799,16 @@ button {
   color: var(--cream);
 }
 
+/* Shown instead of "Ný lögn" once today's reading has been drawn. */
+.actions__note {
+  flex: 1 0 100%;
+  max-width: 26rem;
+  margin: 0.2rem auto 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--cream-soft);
+}
+
 .copy-status {
   min-height: 1.2em;
   margin-top: 0.6rem;
