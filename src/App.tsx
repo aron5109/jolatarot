@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Background } from './components/Background';
 import { Gallery } from './components/Gallery';
-import { Ornament } from './components/Ornament';
 import { Reading } from './components/Reading';
 import { SpreadPicker } from './components/SpreadPicker';
 import { Table } from './components/Table';
@@ -174,7 +173,6 @@ export default function App() {
         }
       >
         <header className="hero">
-          <Ornament />
           <h1 className="title">Jólatarot</h1>
           <p className="subtitle">Spilin sem sjá jólin fyrir</p>
         </header>
